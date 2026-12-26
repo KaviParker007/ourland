@@ -1,19 +1,41 @@
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
+
+/// Lifter vehicle from `bins/drf_collect_bin/?project=`.
+///
+/// `vehicle_type` is now a VehicleType id (or null) and the display name comes
+/// in `vehicle_type_name`; all three type fields are null for a vehicle that
+/// has no configuration.
 class Vehicle {
   final int id;
   final String vehicleNumber;
-  final String vehicleType;
+
+  /// VehicleType id, or null when the vehicle has no configuration.
+  final int? vehicleType;
+
+  /// VehicleType name for display, or null.
+  final String? vehicleTypeName;
+
+  /// VehicleConfiguration id, or null.
+  final int? vehicleConfiguration;
 
   Vehicle({
     required this.id,
     required this.vehicleNumber,
-    required this.vehicleType,
+    this.vehicleType,
+    this.vehicleTypeName,
+    this.vehicleConfiguration,
   });
+
+  /// Label for the picker subtitle.
+  String get vehicleTypeLabel => vehicleTypeName ?? 'No configuration';
 
   factory Vehicle.fromJson(Map<String, dynamic> json) {
     return Vehicle(
-      id: json['id'] as int,
-      vehicleNumber: json['vehicle_number'] as String,
-      vehicleType: json['vehicle_type'] as String,
+      id: (json['id'] as num).toInt(),
+      vehicleNumber: json['vehicle_number']?.toString() ?? '',
+      vehicleType: vehicleTypeIdOf(json),
+      vehicleTypeName: vehicleTypeNameOf(json),
+      vehicleConfiguration: vehicleConfigurationIdOf(json),
     );
   }
 
@@ -22,6 +44,8 @@ class Vehicle {
       'id': id,
       'vehicle_number': vehicleNumber,
       'vehicle_type': vehicleType,
+      'vehicle_type_name': vehicleTypeName,
+      'vehicle_configuration': vehicleConfiguration,
     };
   }
 }

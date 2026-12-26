@@ -490,7 +490,7 @@ class _QRScannerScreenState extends State<QRScannerScreen>
         value: selectedVehicle,
         onChanged: (v) => setState(() => selectedVehicle = v),
         itemToString: (v) => v.vehicleNumber,
-        subtitleBuilder: (v) => '${v.vehicleType} • ID: ${v.id}',
+        subtitleBuilder: (v) => '${v.vehicleTypeLabel} • ID: ${v.id}',
         hintText: 'Search vehicle...',
       ),
     );

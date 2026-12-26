@@ -12,6 +12,8 @@ import 'package:ourlandnew/services/http_client.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ourlandnew/config.dart';
+import 'package:ourlandnew/services/dash_api.dart' show DashApiException;
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 import 'vehicle_type_models.dart';
 import 'vehicle_type_query.dart';
 
@@ -133,7 +135,9 @@ class VehicleDashboardApi {
       return VehicleDashException('Server error. Please try again later.',
           statusCode: code);
     }
-    final detail = body?['detail']?.toString();
+    // e.g. a 400 for an invalid vehicle_type id.
+    final detail = (body?['detail'] ?? body?['error'] ?? body?['message'])
+        ?.toString();
     return VehicleDashException(detail ?? 'Request failed ($code).',
         statusCode: code);
   }
@@ -241,15 +245,28 @@ class VehicleDashboardApi {
   /// Terminal list. [q] carries the full accumulated location scope plus the
   /// selected vehicle type; [statusOverride] lets Chain B forward the tapped
   /// status bucket in place of the carried `vehicle_status` filter.
+  ///
+  /// The selected type *name* (pivot column) is mapped to its VehicleType id
+  /// first. "Unknown" cannot be filtered server-side, so every type is fetched
+  /// and only vehicles without a type are kept.
   Future<List<VehicleRecord>> queriedVehicles(
     VehicleQuery q, {
     String? statusOverride,
-  }) {
-    return _fetchList(
+  }) async {
+    final VehicleTypeFilter typeFilter;
+    try {
+      typeFilter =
+          await VehicleChoicesApi.instance.filterForName(q.vehicleType);
+    } on DashApiException catch (e) {
+      throw VehicleDashException(e.message, statusCode: e.statusCode);
+    }
+    final rows = await _fetchList(
       VehicleEndpoints.queriedVehicles,
-      q.vehicleListParams(statusOverride: statusOverride),
+      q.vehicleListParams(
+          statusOverride: statusOverride, typeFilter: typeFilter),
       (j) => VehicleRecord.fromJson(j),
     );
+    return typeFilter.apply(rows, (r) => r.vehicleTypeId);
   }
 
   // ─── Idle reason (mirrors the classic vehicle list swipe action) ───────────────

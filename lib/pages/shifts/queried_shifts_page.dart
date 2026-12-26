@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:ourlandnew/services/dash_api.dart';
@@ -456,7 +457,8 @@ class _ShiftCardState extends State<_ShiftCard> {
   Widget build(BuildContext context) {
     final status = widget.status;
     final isActive = shift['end_time'] == null;
-    final vehicleType = shift['vehicle_type']?.toString();
+    // `vehicle_type` is now an id; show the name (null when unconfigured).
+    final vehicleType = vehicleTypeNameOf(shift);
     final vtColor = vehicleTypeColor(vehicleType);
     final shiftId = (shift['id'] as num?)?.toInt() ?? 0;
     final details = _details;

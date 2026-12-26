@@ -11,6 +11,7 @@ import "package:ourlandnew/components/label.dart";
 import 'package:ourlandnew/pages/vehicles/add_vehicles.dart';
 import 'package:ourlandnew/pages/vehicles/vehicle_view.dart';
 import 'package:ourlandnew/pages/notifications/notification_bell.dart';
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 
 class VehiclesListBuilder extends StatefulWidget {
   final List vehicles;
@@ -262,7 +263,7 @@ class _VehiclesListBuilderState extends State<VehiclesListBuilder>
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(vehicle['vehicle_type'],
+                      Text(vehicleTypeNameOf(vehicle) ?? 'No configuration',
                       style: TextStyle(
                         color: vehicle['is_reasoned_today']==null?Colors.white:Colors.grey,
                       )
@@ -548,7 +549,11 @@ class CustomSearchDelegate extends SearchDelegate {
       return VehiclesListBuilder(vehicles: vehicles);
     } else {
       for (var vehicle in vehicles) {
-        for (var searchKey in ['vehicle_number', 'zone_code']) {
+        for (var searchKey in [
+          'vehicle_number',
+          'zone_code',
+          'vehicle_type_name',
+        ]) {
           if (vehicle[searchKey]
               .toString()
               .toLowerCase()

@@ -7,25 +7,14 @@
 //   • Chain A (By Location / pivot) : rows = location, columns = vehicle_type.
 //   • Chain B (By Status)           : rows = location, columns = status buckets.
 
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
+
 // ─── Choice constants (from the API spec) ──────────────────────────────────────
 
-/// vehicle_type choices — also the dynamic pivot column keys.
-const List<String> kVehicleTypes = <String>[
-  'Push Cart',
-  'Tricycle',
-  'BOV',
-  'LCV',
-  'HCV',
-  'Compactor',
-  'Hook Loader',
-  'Dumper Placer',
-  'Tipper',
-  'SSSM',
-  'LSSM',
-  'EMV',
-  'Tractor',
-  'Others',
-];
+// Vehicle types are no longer a fixed list: they are VehicleType rows loaded
+// from drf_get_vehicle_type_choices (see services/vehicle_type_catalog.dart).
+// Pivot columns are keyed by VehicleType *name*, plus "Unknown" for vehicles
+// without a configuration.
 
 /// vehicle_status filter values — pivot chain (#1–#3) and terminal (#3b) only.
 const List<String> kVehicleStatusFilters = <String>[
@@ -267,18 +256,18 @@ class VehiclePivotRow {
   }
 }
 
-/// The union of vehicle_type keys across [rows], ordered by the canonical list
-/// (then any extras), so every pivot row renders a consistent column set
-/// (columns absent from a given row show 0, not blank).
+/// The union of vehicle type names across [rows], alphabetical with
+/// [kUnknownVehicleType] last, so every pivot row renders a consistent column
+/// set (columns absent from a given row show 0, not blank).
 List<String> unionVehicleTypes(List<VehiclePivotRow> rows) {
   final present = <String>{};
   for (final r in rows) {
     present.addAll(r.countsByType.keys);
   }
-  final ordered = [for (final t in kVehicleTypes) if (present.contains(t)) t];
-  final extras = present.where((t) => !kVehicleTypes.contains(t)).toList()
-    ..sort();
-  return [...ordered, ...extras];
+  final named = present.where((t) => !isUnknownVehicleType(t)).toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  final unknown = present.where(isUnknownVehicleType);
+  return [...named, ...unknown];
 }
 
 // ─── Status row (Chain B: rows = location, columns = status buckets) ─────────────
@@ -361,7 +350,17 @@ class VehicleStatusRow {
 class VehicleRecord {
   final int id;
   final String vehicleNumber;
-  final String vehicleType;
+
+  /// VehicleType id (`vehicle_type`), or null when the vehicle has no
+  /// configuration.
+  final int? vehicleTypeId;
+
+  /// VehicleType name (`vehicle_type_name`), or null.
+  final String? vehicleTypeName;
+
+  /// VehicleConfiguration id, or null.
+  final int? vehicleConfiguration;
+
   final String project;
   final int? zone;
   final String? zoneCode;
@@ -384,7 +383,9 @@ class VehicleRecord {
   const VehicleRecord({
     required this.id,
     required this.vehicleNumber,
-    required this.vehicleType,
+    this.vehicleTypeId,
+    this.vehicleTypeName,
+    this.vehicleConfiguration,
     required this.project,
     this.zone,
     this.zoneCode,
@@ -393,6 +394,10 @@ class VehicleRecord {
     this.vehicleStatus = '',
     this.isReasonedToday,
   });
+
+  /// Type name to display; vehicles without a configuration show "Unknown",
+  /// matching the dashboard column they are counted under.
+  String get vehicleType => vehicleTypeName ?? kUnknownVehicleType;
 
   /// True when a reason has already been logged today, which **locks** the card
   /// on Screen 4: it is marked with a lock pill and its idle-reason action is
@@ -432,7 +437,9 @@ class VehicleRecord {
     return VehicleRecord(
       id: _asInt(json['id']),
       vehicleNumber: _asStringOrNull(json['vehicle_number']) ?? '—',
-      vehicleType: _asStringOrNull(json['vehicle_type']) ?? '—',
+      vehicleTypeId: vehicleTypeIdOf(json),
+      vehicleTypeName: vehicleTypeNameOf(json),
+      vehicleConfiguration: vehicleConfigurationIdOf(json),
       project: _asStringOrNull(json['project']) ?? '—',
       zone: _asIntOrNull(json['zone']),
       zoneCode: _asStringOrNull(json['zone_code']),

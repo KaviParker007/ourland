@@ -7,19 +7,14 @@ import 'package:ourlandnew/components/input_fields.dart';
 import 'package:ourlandnew/components/label.dart';
 import "package:ourlandnew/config.dart";
 import 'package:ourlandnew/pages/login.dart';
+import 'package:ourlandnew/pages/vehicles/vehicle_configuration_picker.dart';
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 
 class AddVehiclePage extends StatefulWidget {
   const AddVehiclePage({super.key});
 
   @override
   State<AddVehiclePage> createState() => _AddVehiclePageState();
-}
-
-class VehicleType {
-  final String value;
-  final String lable;
-
-  VehicleType(this.value, this.lable);
 }
 
 class _AddVehiclePageState extends State<AddVehiclePage> {
@@ -32,7 +27,8 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
   TextEditingController vehicleNumberController = TextEditingController();
   TextEditingController currentKMController = TextEditingController();
   TextEditingController loadEstimationController = TextEditingController();
-  String? vehicleType;
+  /// Selected VehicleConfiguration — the only type-related field sent.
+  VehicleConfigurationChoice? vehicleConfiguration;
   String? possession;
   bool? isActive = true;
   bool? isSpare = false;
@@ -79,13 +75,13 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
 
     var body = {
       "vehicle_number": vehicleNumber.toString(),
-      "vehicle_type": vehicleType.toString(),
+      "vehicle_configuration": vehicleConfiguration?.id,
       "possession": possession.toString(),
-      "current_km": double.parse(currentKM),
+      "current_km": double.tryParse(currentKM),
       "is_active": isActive,
       "is_spare": isSpare,
       "is_under_maintenance": isUnderMaintenance,
-      "load_estimation": double.parse(loadEstimation),
+      "load_estimation": double.tryParse(loadEstimation),
       "remark": remarkController.text.toString(),
       "zone": zone,
       "workshop": workshop,
@@ -99,17 +95,20 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
     if (vehicleNumber.isEmpty ||
         currentKM.isEmpty ||
         loadEstimation.isEmpty ||
-        vehicleType!.isEmpty ||
+        vehicleConfiguration == null ||
+        possession == null ||
         possession!.isEmpty) {
       errorMsg("Required * fields cannot be null");
     } else {
       var response = await createVehicle(jsonEncode(body));
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        if (!mounted) return;
         Navigator.pop(context);
         Navigator.pushNamed(context, '/vehicles_list');
       } else {
-        print(response.body);
-        errorMsg("Unable to create Vehicle");
+        if (!mounted) return;
+        errorMsg(vehicleSaveErrorMessage(response.statusCode, response.body,
+            fallback: "Unable to create Vehicle"));
       }
     }
 
@@ -225,42 +224,11 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                           ),
                           const SizedBox(height: 10),
 
-                          // VEHICLE TYPE
-                          const LabelText(text: "Vehicle Type*"),
-                          const SizedBox(height: 5),
-                          DropdownButtonFormField<String>(
-                            items: [
-                              ['Push Cart', 'Push Cart'],
-                              ['Tricycle', 'Tricycle'],
-                              ['BOV', 'Battery Operated Vehicle (BOV)'],
-                              ['LCV', 'Light Commercial Vehicle (LCV)'],
-                              ['HCV', 'High Commercial Vehicle (HCV)'],
-                              ['Compactor', 'Compactor'],
-                              ['Hook Loader', 'Hook Loader'],
-                              ['Dumper Placer', 'Dumper Placer'],
-                              ['Tipper', 'Tipper'],
-                              ['SSSM', 'Small Street Sweeping Machine (SSSM)'],
-                              ['LSSM', 'Large Street Sweeping Machine (LSSM)'],
-                              ['EMV', 'Earth Moving Vehicle (EMV)'],
-                              ['Tractor', 'Tractor'],
-                              ['Others', 'Others'],
-                            ].map<DropdownMenuItem<String>>(
-                                (List<String> value) {
-                              return DropdownMenuItem<String>(
-                                value: value[0],
-                                child: Text(value[1]),
-                              );
-                            }).toList(),
-                            decoration: InputDecoration(
-                              contentPadding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onChanged: (String? value) {
+                          // VEHICLE TYPE → VEHICLE CONFIGURATION
+                          VehicleConfigurationPicker(
+                            onChanged: (config) {
                               setState(() {
-                                vehicleType = value;
+                                vehicleConfiguration = config;
                               });
                             },
                           ),

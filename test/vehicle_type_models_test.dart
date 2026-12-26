@@ -39,12 +39,13 @@ void main() {
 
     test('unionVehicleTypes preserves a consistent, ordered column set', () {
       final rows = [
-        VehiclePivotRow.fromJson({'project': 'A', 'Tipper': 1}, labelKey: 'project'),
+        VehiclePivotRow.fromJson({'project': 'A', 'TIPPER': 1, 'Unknown': 4},
+            labelKey: 'project'),
         VehiclePivotRow.fromJson({'project': 'B', 'LCV': 2}, labelKey: 'project'),
       ];
       final types = unionVehicleTypes(rows);
-      // LCV precedes Tipper in the canonical kVehicleTypes ordering.
-      expect(types, ['LCV', 'Tipper']);
+      // Alphabetical, with the "Unknown" (no configuration) bucket last.
+      expect(types, ['LCV', 'TIPPER', 'Unknown']);
     });
   });
 
@@ -83,7 +84,9 @@ void main() {
       final v = VehicleRecord.fromJson({
         'id': 1,
         'vehicle_number': 'TN01AB1234',
-        'vehicle_type': 'Tipper',
+        'vehicle_type': 7,
+        'vehicle_type_name': 'TIPPER',
+        'vehicle_configuration': 25,
         'project': 'MDU',
         'zone': 7,
         'zone_code': 'MDU-Z1',
@@ -96,13 +99,34 @@ void main() {
       expect(v.wardCodes, ['MDU-Z1-W03', 'MDU-Z1-W04']);
       expect(v.vehicleStatus, 'working');
       expect(v.isReasonedToday, isNull);
+      expect(v.vehicleTypeId, 7);
+      expect(v.vehicleTypeName, 'TIPPER');
+      expect(v.vehicleConfiguration, 25);
+      expect(v.vehicleType, 'TIPPER');
+    });
+
+    test('a vehicle without a configuration has null type fields', () {
+      final v = VehicleRecord.fromJson({
+        'id': 4,
+        'vehicle_number': 'TN04XY0001',
+        'vehicle_type': null,
+        'vehicle_type_name': null,
+        'vehicle_configuration': null,
+        'project': 'MDU',
+      });
+      expect(v.vehicleTypeId, isNull);
+      expect(v.vehicleTypeName, isNull);
+      expect(v.vehicleConfiguration, isNull);
+      // Shown under the same "Unknown" bucket the dashboards use.
+      expect(v.vehicleType, 'Unknown');
     });
 
     test('coerces a single ward value into a one-element list', () {
       final v = VehicleRecord.fromJson({
         'id': 2,
         'vehicle_number': 'TN02CD5678',
-        'vehicle_type': 'LCV',
+        'vehicle_type': 3,
+        'vehicle_type_name': 'LCV',
         'project': 'TBM',
         'ward': 75,
         'ward_code': 'TBM-Z1-W01',

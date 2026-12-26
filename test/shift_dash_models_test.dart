@@ -1,6 +1,7 @@
 // Shift Dashboard: response parsing, query params per status, record filters,
 // and the activity-image upload error messages.
 
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ourlandnew/pages/shifts/shift_dash_models.dart';
@@ -112,10 +113,11 @@ void main() {
         creatorLabel: 'Ravi Kumar',
       ).withVehicleType('Hook Loader');
 
-      expect(f.toParams(), {
+      // The type name is resolved to its VehicleType id before sending.
+      expect(f.toParams(typeFilter: VehicleTypeFilter.id(14)), {
         'shift_status': 'Long',
         'date': '2026-11-11',
-        'vehicle_type': 'Hook Loader',
+        'vehicle_type': '14',
         'project': 'MDU',
         'zone_code': 'MDU-Z1',
         'ward_code': 'W-12',

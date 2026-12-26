@@ -7,6 +7,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ourlandnew/pages/vehicle_type/vehicle_type_models.dart';
 import 'package:ourlandnew/pages/vehicle_type/vehicle_type_query.dart';
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 
 const String _host = 'https://ourlander.in';
 
@@ -168,11 +169,14 @@ void main() {
     });
 
     test('tapping the EMV row goes straight to the vehicle list', () {
+      // The column name is resolved to its VehicleType id (here 13) before the
+      // request is built; the name itself is never sent.
       final q = root.drillToZones('MDU').withType('EMV');
       expect(
-        render(VehicleEndpoints.queriedVehicles, q.vehicleListParams()),
+        render(VehicleEndpoints.queriedVehicles,
+            q.vehicleListParams(typeFilter: VehicleTypeFilter.id(13))),
         '/drf_list_queried_vehicles/'
-        '?project=MDU&vehicle_type=EMV'
+        '?project=MDU&vehicle_type=13'
         '&vehicle_status=All&vehicle_owner=All',
       );
     });
@@ -201,9 +205,10 @@ void main() {
     test('tapping the EMV row uses the tapped zone\'s id, not a stale one', () {
       final q = zone.withType('EMV');
       expect(
-        render(VehicleEndpoints.queriedVehicles, q.vehicleListParams()),
+        render(VehicleEndpoints.queriedVehicles,
+            q.vehicleListParams(typeFilter: VehicleTypeFilter.id(13))),
         '/drf_list_queried_vehicles/'
-        '?zone_id=7&project=MDU&vehicle_type=EMV'
+        '?zone_id=7&project=MDU&vehicle_type=13'
         '&vehicle_status=All&vehicle_owner=All',
       );
       // The specification showed zone_id=7 on the header link and zone_id=12 on
@@ -224,23 +229,33 @@ void main() {
         .copyWith(zoneId: 7, zoneCode: 'MDU-Zone1')
         .withWard(wardId: 75, wardCode: 'MDU-Z1-W03');
 
-    test('tapping the ward header lists every type in that ward', () {
+    test('tapping the ward header lists every type (vehicle_type omitted)', () {
       expect(
         render(VehicleEndpoints.queriedVehicles, ward.vehicleListParams()),
         '/drf_list_queried_vehicles/'
-        '?ward_id=75&zone_id=7&project=MDU&vehicle_type=All'
+        '?ward_id=75&zone_id=7&project=MDU'
         '&vehicle_status=All&vehicle_owner=All',
       );
     });
 
-    test('tapping the LCV row narrows to that type', () {
+    test('tapping the LCV row narrows to that type id', () {
       expect(
-        render(VehicleEndpoints.queriedVehicles,
-            ward.withType('LCV').vehicleListParams()),
+        render(
+            VehicleEndpoints.queriedVehicles,
+            ward
+                .withType('LCV')
+                .vehicleListParams(typeFilter: VehicleTypeFilter.id(3))),
         '/drf_list_queried_vehicles/'
-        '?ward_id=75&zone_id=7&project=MDU&vehicle_type=LCV'
+        '?ward_id=75&zone_id=7&project=MDU&vehicle_type=3'
         '&vehicle_status=All&vehicle_owner=All',
       );
+    });
+
+    test('tapping the Unknown column sends no vehicle_type', () {
+      final params = ward
+          .withType('Unknown')
+          .vehicleListParams(typeFilter: VehicleTypeFilter.unknown);
+      expect(params.containsKey('vehicle_type'), isFalse);
     });
   });
 
@@ -261,7 +276,7 @@ void main() {
       expect(listParams['vehicle_owner'], 'RENT');
     });
 
-    test('the status chain pins vehicle_type and omits vehicle_status', () {
+    test('the status chain omits vehicle_type and vehicle_status', () {
       // Status *is* Chain B's axis, so filtering by it server-side would empty
       // every other bucket.
       final params = const VehicleQuery(
@@ -270,7 +285,7 @@ void main() {
             chain: VehicleChain.status,
             level: VehicleLevel.zone,
           );
-      expect(params['vehicle_type'], 'All');
+      expect(params.containsKey('vehicle_type'), isFalse);
       expect(params['vehicle_owner'], 'OL');
       expect(params.containsKey('vehicle_status'), isFalse);
     });

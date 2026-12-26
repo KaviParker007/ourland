@@ -40,7 +40,7 @@ VehicleRecord record({
   return VehicleRecord(
     id: id,
     vehicleNumber: number,
-    vehicleType: type,
+    vehicleTypeName: type,
     project: project,
     zoneCode: zoneCode,
     vehicleStatus: status,
@@ -236,7 +236,8 @@ void main() {
       final v = VehicleRecord.fromJson({
         'id': 3,
         'vehicle_number': 'TN99ZZ0001',
-        'vehicle_type': 'EMV',
+        'vehicle_type': 13,
+        'vehicle_type_name': 'EMV',
         'project': 'MDU',
         'vehicle_status': 'idle',
         'is_reasoned_today': true,

@@ -3,6 +3,7 @@
 // One method per endpoint. Auth, logging, URI building and error mapping come
 // from DashApiClient, shared with the Bins and Collections dashboards.
 
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -63,17 +64,22 @@ class ShiftDashboardApi extends DashApiClient {
       _dash(ShiftEndpoints.byCreator, q, {'zone_code': zoneCode}, 'name');
 
   /// The shift records behind a dashboard cell. A flat array.
+  /// The filter's vehicle type *name* is mapped to its VehicleType id first;
+  /// "Unknown" fetches every type and keeps shifts whose vehicle has none.
   Future<List<Map<String, dynamic>>> queriedShifts(ShiftListFilter f) async {
     try {
+      final typeFilter =
+          await VehicleChoicesApi.instance.filterForName(f.vehicleType);
       final headers = await authHeaders();
-      final uri =
-          buildApiUri(baseUrl, ShiftEndpoints.queriedShifts, cleanParams(f.toParams()));
+      final uri = buildApiUri(baseUrl, ShiftEndpoints.queriedShifts,
+          cleanParams(f.toParams(typeFilter: typeFilter)));
       final resp = await loggedGet(uri, headers);
       if (resp.statusCode != 200) throw fromResponse(resp);
-      return decodeList(resp)
+      final rows = decodeList(resp)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      return typeFilter.apply(rows, vehicleTypeIdOf);
     } catch (e) {
       mapError(e);
     }

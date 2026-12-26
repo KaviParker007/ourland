@@ -7,6 +7,8 @@ import 'package:ourlandnew/components/input_fields.dart';
 import 'package:ourlandnew/components/label.dart';
 import "package:ourlandnew/config.dart";
 import 'package:ourlandnew/pages/login.dart';
+import 'package:ourlandnew/pages/vehicles/vehicle_configuration_picker.dart';
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 
 class EditVehicle extends StatefulWidget {
   final int vehicleId;
@@ -31,7 +33,13 @@ class _EditVehicleState extends State<EditVehicle> {
   TextEditingController vehicleNumberController = TextEditingController();
   TextEditingController currentKMController = TextEditingController();
   TextEditingController loadEstimationController = TextEditingController();
-  String? vehicleType;
+  /// Selected VehicleConfiguration. Sent as `vehicle_configuration`; when null
+  /// the field is omitted so the backend keeps the existing configuration.
+  VehicleConfigurationChoice? vehicleConfiguration;
+
+  /// Existing type / configuration ids from drf-vehicle-detail (preselection).
+  int? initialVehicleTypeId;
+  int? initialVehicleConfigurationId;
   String? possession;
   bool? isActive = true;
   bool? isSpare = false;
@@ -90,11 +98,12 @@ class _EditVehicleState extends State<EditVehicle> {
     var body = {
       "vehicle_id": widget.vehicleId,
       "vehicle_number": vehicleNumber.toString(),
-      "vehicle_type": vehicleType.toString(),
       "possession": possession.toString(),
-      "current_km": double.parse(currentKM),
-      "load_estimation": double.parse(loadEstimation),
+      "current_km": double.tryParse(currentKM),
+      "load_estimation": double.tryParse(loadEstimation),
       "remark": remarkController.text.toString(),
+      if (vehicleConfiguration != null)
+        "vehicle_configuration": vehicleConfiguration!.id,
     };
 
     if (supervisor != null) {
@@ -104,18 +113,19 @@ class _EditVehicleState extends State<EditVehicle> {
     if (vehicleNumber.isEmpty ||
         currentKM.isEmpty ||
         loadEstimation.isEmpty ||
-        vehicleType!.isEmpty ||
+        possession == null ||
         possession!.isEmpty) {
       errorMsg("Required * fields cannot be null");
     } else {
       var response = await editCurrentVehicle(jsonEncode(body));
+      if (!mounted) return;
       if (response.statusCode == 200) {
         successMsg('Vehicle Edited & Saved Successfully');
         Navigator.pop(context);
         Navigator.pushNamed(context, '/vehicles_list');
       } else {
-        print(response.body);
-        errorMsg("Unable to create Vehicle");
+        errorMsg(vehicleSaveErrorMessage(response.statusCode, response.body,
+            fallback: "Unable to update Vehicle"));
       }
     }
 
@@ -191,7 +201,8 @@ class _EditVehicleState extends State<EditVehicle> {
       setState(() {
         vehicle = jsonDecode(response.body);
         vehicleNumberController.text = vehicle['vehicle_number'].toString();
-        vehicleType = vehicle['vehicle_type'].toString();
+        initialVehicleTypeId = vehicleTypeIdOf(vehicle);
+        initialVehicleConfigurationId = vehicleConfigurationIdOf(vehicle);
         possession = vehicle['possession'].toString();
         currentKMController.text = vehicle['current_km'].toString();
         isActive = vehicle['is_active'];
@@ -267,47 +278,27 @@ class _EditVehicleState extends State<EditVehicle> {
                           ),
                           const SizedBox(height: 10),
 
-                          // VEHICLE TYPE
-                          const LabelText(text: "Vehicle Type*"),
-                          const SizedBox(height: 5),
-                          DropdownButtonFormField<String>(
-                            value: vehicleType,
-                            items: [
-                              ['Push Cart', 'Push Cart'],
-                              ['Tricycle', 'Tricycle'],
-                              ['BOV', 'Battery Operated Vehicle (BOV)'],
-                              ['LCV', 'Light Commercial Vehicle (LCV)'],
-                              ['HCV', 'High Commercial Vehicle (HCV)'],
-                              ['Compactor', 'Compactor'],
-                              ['Hook Loader', 'Hook Loader'],
-                              ['Dumper Placer', 'Dumper Placer'],
-                              ['Tipper', 'Tipper'],
-                              ['SSSM', 'Small Street Sweeping Machine (SSSM)'],
-                              ['LSSM', 'Large Street Sweeping Machine (LSSM)'],
-                              ['EMV', 'Earth Moving Vehicle (EMV)'],
-                              ['Tractor', 'Tractor'],
-                              ['Others', 'Others'],
-                              ['nan', 'Others'],
-                            ].map<DropdownMenuItem<String>>(
-                                (List<String> value) {
-                              return DropdownMenuItem<String>(
-                                value: value[0],
-                                child: Text(value[1]),
-                              );
-                            }).toList(),
-                            decoration: InputDecoration(
-                              contentPadding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
+                          // VEHICLE TYPE → VEHICLE CONFIGURATION
+                          // Built once the vehicle is loaded so the existing
+                          // configuration is preselected.
+                          if (vehicle.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else
+                            VehicleConfigurationPicker(
+                              key: ValueKey('vehicle-config-${vehicle['id']}'),
+                              initialTypeId: initialVehicleTypeId,
+                              initialConfigurationId:
+                                  initialVehicleConfigurationId,
+                              required: false,
+                              onChanged: (config) {
+                                setState(() {
+                                  vehicleConfiguration = config;
+                                });
+                              },
                             ),
-                            onChanged: (String? value) {
-                              setState(() {
-                                vehicleType = value;
-                              });
-                            },
-                          ),
                           const SizedBox(height: 10),
 
                           // POSSESSION

@@ -25,7 +25,7 @@ class AppConfig {
   /// Live server by accident.
   static const String _envName = String.fromEnvironment(
     'ENV',
-    defaultValue: 'test',
+    defaultValue: 'live',//live,test
   );
 
   static const bool isLive = _envName == 'live';

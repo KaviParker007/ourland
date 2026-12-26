@@ -7,6 +7,7 @@ import "package:ourlandnew/config.dart";
 import 'package:ourlandnew/services/http_client.dart' as http;
 import "package:ourlandnew/pages/login.dart";
 import "package:ourlandnew/pages/vehicles/edit_vehicle.dart";
+import "package:ourlandnew/services/vehicle_type_catalog.dart";
 
 import "../../components/buttons.dart";
 import "../../components/image_picker.dart";
@@ -55,6 +56,24 @@ class _VehicleViewState extends State<VehicleView> {
     );
   }
 
+  /// Display name of the vehicle's configuration (resolved from the
+  /// configuration choices, since the detail response only carries its id).
+  String? configurationName;
+
+  Future<void> _loadConfigurationName() async {
+    final configId = vehicleConfigurationIdOf(vehicle);
+    if (configId == null) return;
+    try {
+      final configs =
+          await VehicleChoicesApi.instance.vehicleConfigurations();
+      final match = configs.where((c) => c.id == configId).firstOrNull;
+      if (!mounted) return;
+      setState(() => configurationName = match?.name);
+    } catch (_) {
+      // Non-critical: the row falls back to the id.
+    }
+  }
+
   void getVehicle(int id) async {
     setState(() {
       isStarting = true;
@@ -68,7 +87,9 @@ class _VehicleViewState extends State<VehicleView> {
     if (response.statusCode == 200) {
       setState(() {
         vehicle = jsonDecode(response.body);
+        configurationName = null;
       });
+      _loadConfigurationName();
     } else {
       errorMsg("Unable to find Vehicle");
       Navigator.pop(context);
@@ -256,8 +277,28 @@ class _VehicleViewState extends State<VehicleView> {
                               children: [
                                 const LabelText(text: "Vehicle Type"),
                                 Text(
-                                  vehicle["vehicle_type"].toString(),
+                                  vehicleTypeNameOf(vehicle) ?? "—",
                                   style: const TextStyle(fontSize: 17),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const LabelText(text: "Configuration"),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Text(
+                                    vehicleConfigurationIdOf(vehicle) == null
+                                        ? "Not configured"
+                                        : configurationName ??
+                                            "#${vehicleConfigurationIdOf(vehicle)}",
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(fontSize: 17),
+                                  ),
                                 ),
                               ],
                             ),

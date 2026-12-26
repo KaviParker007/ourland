@@ -41,8 +41,9 @@ const double kVehicleMinTapTarget = kDashMinTapTarget;
 // ── Colours ─────────────────────────────────────────────────────────────────
 
 /// Stable colour per vehicle type, from the shared category palette.
-Color vehicleTypeColor(String type) =>
-    dashCategoryColor(type, known: kVehicleTypes);
+/// Stable colour per type name (types now come from the backend, so the colour
+/// is derived from the name rather than a fixed list position).
+Color vehicleTypeColor(String type) => dashCategoryColor(type);
 
 Color statusBucketColor(VehicleStatusBucket b) {
   switch (b) {

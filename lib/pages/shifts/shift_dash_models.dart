@@ -12,6 +12,7 @@
 // are omitted per row, so every key that is not a known label/id field and
 // carries a number is read as a vehicle type. Nothing is hardcoded.
 
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -99,6 +100,9 @@ class ShiftListFilter {
   /// Employee *id* of the starter (`createdby`) — not the employee code.
   final int? createdBy;
   final String? creatorLabel;
+
+  /// Vehicle type *name* (dashboard column, e.g. `LCV` or `Unknown`). Sent as
+  /// its VehicleType id — see [toParams].
   final String? vehicleType;
 
   const ShiftListFilter({
@@ -121,9 +125,13 @@ class ShiftListFilter {
         vehicleType: type,
       );
 
-  Map<String, String?> toParams() => {
+  /// [typeFilter] is [vehicleType] resolved to its VehicleType id; `All` and
+  /// `Unknown` send no `vehicle_type`.
+  Map<String, String?> toParams(
+          {VehicleTypeFilter typeFilter = VehicleTypeFilter.all}) =>
+      {
         ...query.baseParams(),
-        'vehicle_type': vehicleType,
+        'vehicle_type': typeFilter.param,
         'project': project,
         'zone_code': zoneCode,
         'ward_code': wardCode,
@@ -202,11 +210,11 @@ List<ShiftDashRow> parseShiftDash(
 // ── Vehicle type colours ──────────────────────────────────────────────────────
 
 const _kKnownVehicleColors = <String, Color>{
-  'Tipper': Color(0xFFFF7043),
-  'Tractor': Color(0xFF42A5F5),
+  'TIPPER': Color(0xFFFF7043),
+  'TRACTOR': Color(0xFF42A5F5),
   'LCV': Color(0xFF66BB6A),
   'EMV': Color(0xFFAB47BC),
-  'Compactor': Color(0xFF26C6DA),
+  'COMPACTOR': Color(0xFF26C6DA),
 };
 
 const _kFallbackVehicleColors = <Color>[
@@ -224,7 +232,7 @@ const _kFallbackVehicleColors = <Color>[
 /// the app already showed, and a name-derived one for any new type.
 Color vehicleTypeColor(String? type) {
   if (type == null) return Colors.grey;
-  final known = _kKnownVehicleColors[type];
+  final known = _kKnownVehicleColors[type.toUpperCase()];
   if (known != null) return known;
   var hash = 0;
   for (final c in type.codeUnits) {

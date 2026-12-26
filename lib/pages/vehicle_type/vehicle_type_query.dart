@@ -10,6 +10,8 @@
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ourlandnew/services/vehicle_type_catalog.dart';
+
 import 'vehicle_type_models.dart';
 
 // ─── Endpoint paths ─────────────────────────────────────────────────────────────
@@ -50,6 +52,8 @@ class VehicleParams {
   static const String project = 'project';
   static const String zoneId = 'zone_id';
   static const String wardId = 'ward_id';
+  /// Takes a VehicleType **id** (e.g. `3`), never a name such as `LCV`.
+  /// Omitted for "all types".
   static const String vehicleType = 'vehicle_type';
   static const String vehicleStatus = 'vehicle_status';
 
@@ -150,8 +154,10 @@ class VehicleQuery {
   final int? wardId;
   final String? wardCode;
 
-  /// Selected vehicle type, or [kAllFilterValue] when the user drilled by a
-  /// group header rather than a type row.
+  /// Selected vehicle type *name* (the pivot column label, e.g. `LCV` or
+  /// `Unknown`), or [kAllFilterValue] when the user drilled by a group header
+  /// rather than a type row. It is mapped to its VehicleType id only when the
+  /// request is built — see [vehicleListParams].
   final String vehicleType;
 
   /// The two global filters, carried unchanged down the whole stack.
@@ -277,9 +283,9 @@ class VehicleQuery {
     return cleanParams({
       if (level == VehicleLevel.ward) VehicleParams.zoneId: zoneId?.toString(),
       if (level != VehicleLevel.project) VehicleParams.project: project,
-      // Chain B groups across every type, so it pins vehicle_type and ignores
-      // the vehicle_status filter (status *is* its axis).
-      if (!isLocationChain) VehicleParams.vehicleType: kAllFilterValue,
+      // Chain B groups across every type, so it sends no vehicle_type (the
+      // param now takes an id; omitting it means all types) and ignores the
+      // vehicle_status filter (status *is* its axis).
       ..._filterParams(includeStatus: isLocationChain),
     });
   }
@@ -290,12 +296,19 @@ class VehicleQuery {
   ///
   /// [statusOverride] lets Chain B forward the tapped status bucket instead of
   /// the carried `vehicle_status` filter.
-  Map<String, String> vehicleListParams({String? statusOverride}) {
+  ///
+  /// [typeFilter] is [vehicleType] resolved to its VehicleType id (by
+  /// [VehicleChoicesApi.filterForName]); `All` and `Unknown` send no
+  /// `vehicle_type` at all.
+  Map<String, String> vehicleListParams({
+    String? statusOverride,
+    VehicleTypeFilter typeFilter = VehicleTypeFilter.all,
+  }) {
     return cleanParams({
       VehicleParams.wardId: wardId?.toString(),
       VehicleParams.zoneId: zoneId?.toString(),
       VehicleParams.project: project,
-      VehicleParams.vehicleType: encodeFilterValue(vehicleType),
+      VehicleParams.vehicleType: typeFilter.param,
       VehicleParams.vehicleStatus:
           encodeFilterValue(statusOverride ?? filters.vehicleStatus),
       VehicleParams.vehicleOwner: encodeFilterValue(filters.vehicleOwner),
